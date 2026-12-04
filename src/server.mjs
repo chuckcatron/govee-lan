@@ -133,10 +133,11 @@ export async function createUiServer(options) {
 
   // Moving patterns: every light whose remembered pattern moves, streamed
   // over the LAN. Frames are only sent, never answered, so they don't need
-  // exclusive().
+  // exclusive(); the state checks are answered, so they do.
   const animator = createAnimator({
     controlPort: options.lan.controlPort,
     log: options.log,
+    status: (ips) => exclusive(() => statusMany(ips, { ...options.lan, timeoutMs: 1000 })),
     load: async () => {
       const [devices, modes, patterns, catalog] = await Promise.all([
         loadDevices(options.devicesPath),
@@ -217,6 +218,7 @@ export async function createUiServer(options) {
     const sections = sectionsOf(d, catalog);
     if (!sections) throw new HttpError(400, `${label(d)} can't take a color per section, or scenes need a refresh.`);
     await exclusive(() => setPower([d.ip], true, { ...options.lan, timeoutMs: 1500 }));
+    await animator.wake([d.ip]);
     if (isMoving(pattern)) {
       await rememberMode(options.modesPath, [d.id], { pattern: pattern.name }, clock());
       await animator.sync();
@@ -300,6 +302,7 @@ export async function createUiServer(options) {
       case 'power':
         if (typeof body.on !== 'boolean') throw new HttpError(400, 'on must be true or false');
         states = await exclusive(() => setPower([d.ip], body.on, lan));
+        if (body.on) await animator.wake([d.ip]);
         break;
       case 'brightness':
         states = await exclusive(() => applyAndRead([d.ip], brightnessMessage(Number(body.value)), lan));
@@ -479,6 +482,7 @@ export async function createUiServer(options) {
       if (typeof body.on !== 'boolean') throw new HttpError(400, 'on must be true or false');
       const devices = await loadDevices(options.devicesPath);
       const states = await exclusive(() => setPower(devices.map((d) => d.ip), body.on, { ...options.lan, timeoutMs: 1500 }));
+      if (body.on) await animator.wake(devices.map((d) => d.ip));
       const modes = await loadModes(options.modesPath);
       const catalog = await loadCatalog(options.scenesPath);
       return { lights: devices.map((d) => lightView(d, states.get(d.ip) ?? null, modes, catalog)) };

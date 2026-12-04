@@ -36,11 +36,11 @@ test('streams frames while a light should move, and stops it when not', async ()
     assert.equal(frames[0][5], 4, 'one color for every section the light has');
     assert.deepEqual(frames[0].slice(6, 18), [255, 0, 0, 255, 255, 255, 0, 0, 0, 0, 0, 0], 'the unused end is dark');
 
-    // A sync that finds it unchanged only repeats "start streaming".
-    const before = light.packets.length;
+    // A sync that finds it unchanged leaves it alone: "start streaming" again
+    // would make it blink.
     await animator.sync();
     await wait(20);
-    assert.ok(isEnable(light.packets[before]));
+    assert.equal(light.packets.filter(isEnable).length, 1);
 
     wanted = [];
     await animator.sync();
@@ -67,4 +67,97 @@ test('closing stops every light', async () => {
   await animator.sync();
   assert.equal(animator.isMoving('a'), false, 'stays closed');
   light.close();
+});
+
+/**
+ * A moving light whose state checks answer from `states`, one entry a check
+ * (null for no answer), checked only when the test says.
+ * @param {(boolean | null)[]} states
+ */
+async function checked(states) {
+  const light = await listener();
+  const pattern = validatePattern({ name: 'C', colors: ['#ff0000', '#ffffff'], motion: 'chase', speed: 1 });
+  let i = 0;
+  const animator = createAnimator({
+    controlPort: light.port,
+    load: async () => [{ id: 'a', ip: '127.0.0.1', pattern, inUse: 2, total: 2 }],
+    refreshMs: 60_000,
+    statusMs: 60_000,
+    status: async (ips) => {
+      const on = states[i++];
+      return new Map(ips.map((ip) => [ip, on === null ? null : { on }]));
+    },
+  });
+  await animator.begin();
+  /** How many times "start streaming" was sent after running n checks. */
+  async function enablesAfter(/** @type {number} */ n) {
+    for (let k = 0; k < n; k += 1) await animator.check();
+    await wait(20);
+    return light.packets.filter(isEnable).length;
+  }
+  return { animator, light, enablesAfter, close: async () => { await animator.close(); light.close(); } };
+}
+
+test('a light that stays on is told to stream only once', async () => {
+  const t = await checked([true, true, true, true]);
+  try {
+    assert.equal(await t.enablesAfter(4), 1);
+  } finally {
+    await t.close();
+  }
+});
+
+test('a light switched off and on again is told to stream again, once', async () => {
+  const t = await checked([true, false, false, true, true]);
+  try {
+    assert.equal(await t.enablesAfter(3), 1, 'nothing while it is off');
+    assert.equal(await t.enablesAfter(2), 2, 'once when it comes back on');
+  } finally {
+    await t.close();
+  }
+});
+
+test('a light that was off when its pattern started is told when it comes on', async () => {
+  const t = await checked([false, true]);
+  try {
+    assert.equal(await t.enablesAfter(2), 2);
+  } finally {
+    await t.close();
+  }
+});
+
+test('one lost answer is ignored, but a light silent for a while is told when it answers', async () => {
+  const t = await checked([true, null, true, null, null, null, true]);
+  try {
+    assert.equal(await t.enablesAfter(3), 1, 'a single lost reply changes nothing');
+    assert.equal(await t.enablesAfter(4), 2, 'back after three silent checks: it may have lost power');
+  } finally {
+    await t.close();
+  }
+});
+
+test('wake tells a moving light to stream, and the next check does not repeat it', async () => {
+  const t = await checked([false, true]);
+  try {
+    await t.enablesAfter(1);
+    await t.animator.wake(['127.0.0.1', '10.0.0.9']);
+    assert.equal(await t.enablesAfter(1), 2, 'wake sent one; the check saw it on already');
+  } finally {
+    await t.close();
+  }
+});
+
+test('without a state check nothing is asked', async () => {
+  const light = await listener();
+  const pattern = validatePattern({ name: 'D', colors: ['#ff0000'], motion: 'breathe' });
+  const animator = createAnimator({ controlPort: light.port, load: async () => [{ id: 'a', ip: '127.0.0.1', pattern, inUse: 1, total: 1 }], refreshMs: 60_000 });
+  try {
+    await animator.begin();
+    await animator.check();
+    await wait(20);
+    assert.equal(light.packets.filter(isEnable).length, 1);
+  } finally {
+    await animator.close();
+    light.close();
+  }
 });

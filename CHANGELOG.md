@@ -4,6 +4,11 @@
 
 - Moving patterns no longer blink dark between frames. Each frame asked the
   light to blend into the next one, which H805A strings showed as a blink.
+- Moving patterns no longer blink every 5 seconds. "Start streaming" was
+  repeated that often, in case a light had been switched off and on, and each
+  repeat blinked. Now it is sent again only when a light comes back on: the
+  web UI checks the moving lights' state every 2 seconds, and also tells a
+  light straight after switching it on itself.
 - The schedule's location: step-by-step help for finding your latitude and
   longitude (the **i** next to the boxes, and in the README). Paste both
   numbers as Google or Apple Maps copies them, and both boxes fill in.

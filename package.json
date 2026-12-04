@@ -1,6 +1,6 @@
 {
   "name": "govee-lan",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local control and a reliable schedule for Govee lights: a CLI and a phone-friendly web page, over the Govee LAN API. No hub, no runtime dependencies.",
   "keywords": [
     "govee",

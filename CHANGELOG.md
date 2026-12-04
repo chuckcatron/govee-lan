@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1
+
+- Moving patterns no longer blink dark between frames. Each frame asked the
+  light to blend into the next one, which H805A strings showed as a blink.
+- The schedule's location: step-by-step help for finding your latitude and
+  longitude (the **i** next to the boxes, and in the README). Paste both
+  numbers as Google or Apple Maps copies them, and both boxes fill in.
+- CI runs macOS on one Node version, since GitHub's macOS runners are scarce.
+
 ## 1.0.0
 
 First public release.

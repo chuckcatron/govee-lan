@@ -146,6 +146,23 @@ main {
 .location summary { cursor: pointer; font-weight: 700; font-size: 15px; }
 .location[open] summary { margin-bottom: 10px; }
 .location-fields { display: grid; gap: 8px; margin-bottom: 8px; }
+.location-hint { display: flex; align-items: center; gap: 8px; }
+.info {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  font: italic 700 14px/1 Georgia, 'Times New Roman', serif;
+  cursor: pointer;
+}
+.info-dialog { max-height: 85vh; overflow-y: auto; }
+.info-dialog h2:focus { outline: none; }
+.info-dialog h3 { margin: 4px 0 0; font-size: 16px; }
+.info-dialog ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 15px; }
 
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .schedule-title { font-weight: 700; }

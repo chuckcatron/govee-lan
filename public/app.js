@@ -558,6 +558,45 @@ function setOffsetSelect(select, minutes, event) {
   select.value = String(minutes);
 }
 
+// ---------- Location ----------
+
+/**
+ * One latitude or longitude as a map shows it: "-74.006", "74.006° W" or
+ * "74.006 W". W and S are negative. NaN when it isn't one.
+ */
+function parseCoordinate(text) {
+  const m = String(text).trim().replace(/[\u2212\u2013]/g, '-')
+    .match(/^([+-]?\d+(?:\.\d+)?)\s*°?\s*([NSEW])?$/i);
+  if (!m) return NaN;
+  const value = Number(m[1]);
+  return m[2] && /[SW]/i.test(m[2]) ? -Math.abs(value) : value;
+}
+
+/**
+ * Both numbers, as a map copies them: "40.71280, -74.00600" from Google or
+ * "40.7128° N, 74.0060° W" from Apple. Null when it isn't a pair.
+ */
+function parseCoordinatePair(text) {
+  const parts = String(text).trim().split(/\s*,\s*|\s+(?=[+\-\u2212]?\d)/);
+  if (parts.length !== 2) return null;
+  let [lat, lon] = parts;
+  // Letters can put longitude first: "74.0060° W, 40.7128° N".
+  if (/[EW]\s*$/i.test(lat) && /[NS]\s*$/i.test(lon)) [lat, lon] = [lon, lat];
+  const latitude = parseCoordinate(lat);
+  const longitude = parseCoordinate(lon);
+  if (Number.isNaN(latitude) || Number.isNaN(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { latitude, longitude };
+}
+
+/** A pasted pair, in either box, fills in both. */
+function splitPastedPair(input) {
+  const pair = parseCoordinatePair(input.value);
+  if (!pair) return;
+  $('#schedule-lat').value = String(pair.latitude);
+  $('#schedule-lon').value = String(pair.longitude);
+  toast('Filled in latitude and longitude.');
+}
+
 function openEditor() {
   const schedule = lastState?.schedule;
   if (!schedule) return;
@@ -620,13 +659,16 @@ async function saveSchedule(event) {
   const offAt = offMode === 'sunrise' ? 'sunrise' : $('#schedule-off-at').value;
   const onAt = onMode === 'sunset' ? 'sunset' : $('#schedule-on-at').value;
   const lights = [...document.querySelectorAll('#schedule-lights input:checked')].map((b) => b.value);
-  const latitude = Number($('#schedule-lat').value);
-  const longitude = Number($('#schedule-lon').value);
+  for (const box of ['#schedule-lat', '#schedule-lon']) splitPastedPair($(box));
+  const latitude = parseCoordinate($('#schedule-lat').value);
+  const longitude = parseCoordinate($('#schedule-lon').value);
   if (!offAt || !onAt) return toast('Pick a time.', true);
   if (lights.length === 0) return toast('Pick at least one light.', true);
-  if (!$('#schedule-lat').value || !$('#schedule-lon').value || Number.isNaN(latitude) || Number.isNaN(longitude)) {
-    return toast('Location needs a latitude and a longitude.', true);
-  }
+  if (Number.isNaN(latitude) || Math.abs(latitude) > 90) return toast('Latitude must be a number from -90 to 90. Press i for help.', true);
+  if (Number.isNaN(longitude) || Math.abs(longitude) > 180) return toast('Longitude must be a number from -180 to 180. Press i for help.', true);
+  // The usual slip: a US longitude without its minus sign.
+  if (latitude >= 24 && latitude <= 50 && longitude >= 66 && longitude <= 125
+    && !window.confirm(`Longitude ${longitude} is east of Greenwich. In the US it is negative (${-longitude}).\n\nSave it as it is?`)) return;
   const plugs = [...document.querySelectorAll('#schedule-plugs input:checked')].map((b) => b.value);
   const body = { onAt, offAt, lights, latitude, longitude };
   if ((lastState?.plugs ?? []).length > 0) body.plugs = plugs;
@@ -830,6 +872,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
   $('#share-close').addEventListener('click', closeShare);
+  $('#location-info').addEventListener('click', () => $('#location-help').showModal());
+  $('#location-help-close').addEventListener('click', () => $('#location-help').close());
+  for (const box of ['#schedule-lat', '#schedule-lon']) {
+    // On paste, at once; typed, once the box is left (so typing isn't moved).
+    $(box).addEventListener('input', (e) => { if (e.inputType === 'insertFromPaste') splitPastedPair(e.target); });
+    $(box).addEventListener('change', (e) => splitPastedPair(e.target));
+  }
   $('#share').addEventListener('close', forgetShare);
   for (const tab of document.querySelectorAll('[data-share]')) tab.addEventListener('click', () => showShare(tab.dataset.share));
   $('#share-copy').addEventListener('click', () => {

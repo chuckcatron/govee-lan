@@ -109,14 +109,17 @@
           <div class="location-fields">
             <label class="field">
               <span>Latitude</span>
-              <input type="number" id="schedule-lat" step="0.0001" min="-90" max="90" inputmode="decimal">
+              <input type="text" id="schedule-lat" placeholder="40.7128" autocomplete="off" autocapitalize="off" spellcheck="false">
             </label>
             <label class="field">
               <span>Longitude</span>
-              <input type="number" id="schedule-lon" step="0.0001" min="-180" max="180" inputmode="decimal">
+              <input type="text" id="schedule-lon" placeholder="-74.0060" autocomplete="off" autocapitalize="off" spellcheck="false">
             </label>
           </div>
-          <p class="muted small">West is negative. In Google Maps, right-click a spot to copy its numbers.</p>
+          <p class="location-hint muted small">
+            <span>Paste both numbers from a map into either box. In the US, longitude is negative.</span>
+            <button type="button" class="info" id="location-info" aria-label="How to find your latitude and longitude" title="How to find your latitude and longitude">i</button>
+          </p>
         </details>
 
         <div class="form-actions">
@@ -158,6 +161,35 @@
     <div class="form-actions">
       <button type="button" class="pill" id="share-copy" hidden>Copy link</button>
       <button type="button" class="pill primary" id="share-close">Done</button>
+    </div>
+  </dialog>
+
+  <dialog class="share info-dialog" id="location-help" aria-labelledby="location-help-title">
+    <h2 id="location-help-title" tabindex="-1" autofocus>Finding your location</h2>
+    <p>Sunset and sunrise are worked out from where you live. Your house's rough location is enough.</p>
+    <h3>On a computer (easiest)</h3>
+    <ol>
+      <li>Open maps.google.com and find your house.</li>
+      <li>Right-click on it (on a Mac trackpad, click with two fingers).</li>
+      <li>The first line of the menu is two numbers, like <b>40.71280, -74.00600</b>. Click them to copy.</li>
+      <li>Paste them into the Latitude box. Both boxes fill in.</li>
+    </ol>
+    <h3>iPhone, Google Maps</h3>
+    <ol>
+      <li>Touch and hold on your house until a red pin drops.</li>
+      <li>Swipe up on the <b>Dropped pin</b> card. The two numbers are there: latitude first, then longitude.</li>
+    </ol>
+    <h3>iPhone, Apple Maps</h3>
+    <ol>
+      <li>Touch and hold on your house until a pin drops.</li>
+      <li>Swipe up on the card. It shows something like <b>40.7128° N, 74.0060° W</b>.</li>
+      <li>Type or paste it as it is: <b>W</b> and <b>S</b> are understood as negative.</li>
+    </ol>
+    <p class="muted small">Not the Compass app: it shows degrees, minutes and seconds (40°42′46″), a different format.</p>
+    <h3>Check</h3>
+    <p>In the continental US, latitude is between 24 and 49, and longitude is negative, between −67 and −125. A positive longitude in the US means the minus sign was lost.</p>
+    <div class="form-actions">
+      <button type="button" class="pill primary" id="location-help-close">Done</button>
     </div>
   </dialog>
 

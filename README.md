@@ -75,6 +75,9 @@ The whole path for a new Mac, in order. Each step links to its section.
    ./scripts/install-launchd.sh
    ```
 
+   Use your own numbers: [Finding your latitude and longitude](#finding-your-latitude-and-longitude)
+   shows how.
+
 5. **Scenes, patterns and plugs** (optional). Get a Govee API key, store it in
    the Keychain, and run `govee scenes refresh` ([Scenes](#scenes)). It also
    finds smart plugs ([Plugs](#plugs)) and how many sections each string has
@@ -192,9 +195,40 @@ minutes:
 
 Delete the schedules in the Govee Home app first, or the two will fight.
 
-Find your latitude and longitude: in Google Maps, right-click your house and
-click the numbers at the top of the menu to copy them. West longitudes are
-negative, and need `=` after `--lon`:
+### Finding your latitude and longitude
+
+Sunset and sunrise are worked out from where you live. Your house's rough
+location is enough: two decimal places, about half a mile, is plenty.
+
+**On a computer** (easiest):
+
+1. Open <https://maps.google.com> and find your house.
+2. Right-click on it (on a Mac trackpad, click with two fingers).
+3. The first line of the menu is two numbers, like `40.71280, -74.00600`.
+   Click them to copy. The first is the **latitude**, the second the
+   **longitude**.
+
+**On an iPhone, with Google Maps:** touch and hold on your house until a red
+pin drops, then swipe up on the **Dropped pin** card. The two numbers are
+there, latitude first.
+
+**On an iPhone, with Apple Maps:** touch and hold on your house until a pin
+drops, then swipe up on the card. It shows something like
+**40.7128° N, 74.0060° W**. Apple uses letters instead of minus signs: **W**
+and **S** mean negative, so 74.0060° W is **-74.0060**. (The web page
+understands the letters; the command needs the minus sign.)
+
+Don't use the iPhone's Compass app: it shows degrees, minutes and seconds
+(40°42′46″), a different format.
+
+**Check:** in the continental US, latitude is between 24 and 49, and
+longitude is negative, between -67 and -125. A positive longitude in the US
+means the minus sign was lost, and sunset would come about 10 hours off.
+
+**Entering it.** On the web page: **Schedule**, **Edit**, **Location**.
+Paste both numbers, as the map copied them, into either box and both fill
+in. The **i** next to the boxes shows these steps. Or from the command line,
+where a negative longitude needs `=` after `--lon`:
 
 ```bash
 govee schedule set --lat 40.7128 --lon=-74.0060

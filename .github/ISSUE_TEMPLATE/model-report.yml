@@ -1,0 +1,28 @@
+name: Model report
+description: Tell us how govee-lan works with your Govee light or plug
+labels: [model report]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: As `govee scan` shows it, e.g. H6199 or H805A.
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      options:
+        - label: Found by `govee scan`
+        - label: On, off and brightness
+        - label: Color and white
+        - label: Scenes
+        - label: Still patterns
+        - label: Moving patterns (chase, twinkle, breathe)
+        - label: Smart plug on and off
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What didn't work, and the computer and Node version you ran it on.

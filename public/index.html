@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f5f2" media="(prefers-color-scheme: light)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lights">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/app.css">
+  <title>Lights</title>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Lights</h1>
+    <div class="top-actions">
+      <button type="button" class="pill" data-all="on">All on</button>
+      <button type="button" class="pill" data-all="off">All off</button>
+      <button type="button" class="icon-button" id="reload" aria-label="Refresh">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="schedule" id="schedule" hidden>
+      <div class="schedule-summary">
+        <div class="schedule-text">
+          <p class="schedule-title">Schedule</p>
+          <p class="schedule-times" id="schedule-times"></p>
+          <p class="schedule-meta" id="schedule-meta"></p>
+        </div>
+        <button type="button" class="pill" id="schedule-edit" aria-expanded="false" aria-controls="schedule-form">Edit</button>
+        <label class="switch" aria-label="Schedule enabled">
+          <input type="checkbox" id="schedule-enabled">
+          <span></span>
+        </label>
+      </div>
+
+      <form class="schedule-form" id="schedule-form" hidden novalidate>
+        <fieldset>
+          <legend>Turn on</legend>
+          <div class="tabs two" role="radiogroup" aria-label="Turn on">
+            <button type="button" role="radio" data-on-mode="sunset">At sunset</button>
+            <button type="button" role="radio" data-on-mode="time">At a set time</button>
+          </div>
+          <label class="field" data-on-panel="sunset">
+            <span>When</span>
+            <select id="schedule-offset">
+              <option value="-60">1 hour before sunset</option>
+              <option value="-45">45 min before sunset</option>
+              <option value="-30">30 min before sunset</option>
+              <option value="-15">15 min before sunset</option>
+              <option value="0">At sunset</option>
+              <option value="15">15 min after sunset</option>
+              <option value="30">30 min after sunset</option>
+              <option value="45">45 min after sunset</option>
+              <option value="60">1 hour after sunset</option>
+            </select>
+          </label>
+          <label class="field" data-on-panel="time" hidden>
+            <span>Time</span>
+            <input type="time" id="schedule-on-at" step="60">
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Turn off</legend>
+          <div class="tabs two" role="radiogroup" aria-label="Turn off">
+            <button type="button" role="radio" data-off-mode="sunrise">At sunrise</button>
+            <button type="button" role="radio" data-off-mode="time">At a set time</button>
+          </div>
+          <label class="field" data-off-panel="sunrise">
+            <span>When</span>
+            <select id="schedule-sunrise-offset">
+              <option value="-60">1 hour before sunrise</option>
+              <option value="-45">45 min before sunrise</option>
+              <option value="-30">30 min before sunrise</option>
+              <option value="-15">15 min before sunrise</option>
+              <option value="0">At sunrise</option>
+              <option value="15">15 min after sunrise</option>
+              <option value="30">30 min after sunrise</option>
+              <option value="45">45 min after sunrise</option>
+              <option value="60">1 hour after sunrise</option>
+            </select>
+          </label>
+          <label class="field" data-off-panel="time" hidden>
+            <span>Time</span>
+            <input type="time" id="schedule-off-at" step="60">
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Lights</legend>
+          <div class="checks" id="schedule-lights"></div>
+        </fieldset>
+
+        <fieldset id="schedule-plugs-set" hidden>
+          <legend>Plugs</legend>
+          <div class="checks" id="schedule-plugs"></div>
+        </fieldset>
+
+        <details class="location">
+          <summary>Location (for sunset and sunrise)</summary>
+          <div class="location-fields">
+            <label class="field">
+              <span>Latitude</span>
+              <input type="number" id="schedule-lat" step="0.0001" min="-90" max="90" inputmode="decimal">
+            </label>
+            <label class="field">
+              <span>Longitude</span>
+              <input type="number" id="schedule-lon" step="0.0001" min="-180" max="180" inputmode="decimal">
+            </label>
+          </div>
+          <p class="muted small">West is negative. In Google Maps, right-click a spot to copy its numbers.</p>
+        </details>
+
+        <div class="form-actions">
+          <button type="button" class="pill" id="schedule-cancel">Cancel</button>
+          <button type="submit" class="pill primary" id="schedule-save">Save</button>
+        </div>
+      </form>
+    </section>
+
+    <p class="empty" id="loading">Looking for lights…</p>
+    <div class="lights" id="lights"></div>
+
+    <section class="plugs" id="plugs" hidden>
+      <h2 class="plugs-title">Plugs</h2>
+      <div class="plug-list" id="plug-list"></div>
+      <p class="muted small">Plugs go through Govee's cloud, so they need the internet. Their state can be up to 2 minutes old.</p>
+    </section>
+
+    <section class="scenes-footer">
+      <button type="button" class="pill" id="refresh-devices">Refresh devices</button>
+      <p class="muted" id="scenes-fetched"></p>
+      <div class="footer-actions">
+        <button type="button" class="pill" id="share-open">Add a phone</button>
+        <button type="button" class="pill danger" id="phones-reset" hidden>Remove all phones</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="share" id="share" aria-labelledby="share-title">
+    <h2 id="share-title">Add a phone</h2>
+    <p class="share-help">On the other phone, open the Camera and point it at this code, then tap the link it shows. Once the page opens, add it to the Home Screen.</p>
+    <div class="tabs two" id="share-tabs" role="tablist" hidden>
+      <button type="button" role="tab" data-share="tailscale">Tailscale (HTTPS)</button>
+      <button type="button" role="tab" data-share="wifi">Home Wi-Fi</button>
+    </div>
+    <img class="share-qr" id="share-qr" alt="QR code of the link that lets a phone in" width="240" height="240" hidden>
+    <p class="share-note muted small" id="share-note"></p>
+    <p class="share-warn small">This code is the key to your lights. Show it only to people you trust.</p>
+    <div class="form-actions">
+      <button type="button" class="pill" id="share-copy" hidden>Copy link</button>
+      <button type="button" class="pill primary" id="share-close">Done</button>
+    </div>
+  </dialog>
+
+  <dialog class="share pattern-editor" id="pattern-editor" aria-labelledby="pattern-editor-title">
+    <form method="dialog" id="pattern-form" novalidate>
+      <h2 id="pattern-editor-title">New pattern</h2>
+      <div class="presets" id="pattern-presets">
+        <p class="muted small">Start from:</p>
+        <div class="preset-list" id="preset-list"></div>
+      </div>
+      <label class="field">
+        <span>Name</span>
+        <input type="text" id="pattern-name" maxlength="40" autocomplete="off" required>
+      </label>
+      <div class="tabs three" role="radiogroup" aria-label="Style" id="pattern-style">
+        <button type="button" role="radio" data-style="alternate">Alternate</button>
+        <button type="button" role="radio" data-style="blocks">Blocks</button>
+        <button type="button" role="radio" data-style="fade">Fade</button>
+      </div>
+      <label class="field" id="pattern-width-field">
+        <span>Each color</span>
+        <select id="pattern-width">
+          <option value="1">1 section</option>
+          <option value="2">2 sections</option>
+          <option value="3">3 sections</option>
+          <option value="4">4 sections</option>
+          <option value="5">5 sections</option>
+        </select>
+      </label>
+      <div class="pattern-colors" id="pattern-colors"></div>
+      <button type="button" class="pill" id="pattern-add-color">Add a color</button>
+      <div class="tabs four" role="radiogroup" aria-label="Motion" id="pattern-motion">
+        <button type="button" role="radio" data-motion="still">Still</button>
+        <button type="button" role="radio" data-motion="chase">Chase</button>
+        <button type="button" role="radio" data-motion="twinkle">Twinkle</button>
+        <button type="button" role="radio" data-motion="breathe">Breathe</button>
+      </div>
+      <label class="field" id="pattern-speed-field">
+        <span>Speed</span>
+        <select id="pattern-speed">
+          <option value="1">Slowest</option>
+          <option value="2">Slow</option>
+          <option value="3">Medium</option>
+          <option value="4">Fast</option>
+          <option value="5">Fastest</option>
+        </select>
+      </label>
+      <div class="pattern-preview" id="pattern-preview" aria-hidden="true"></div>
+      <p class="muted small" id="pattern-preview-note"></p>
+      <div class="form-actions">
+        <button type="button" class="pill danger" id="pattern-delete">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="pill" id="pattern-cancel">Cancel</button>
+        <button type="submit" class="pill primary" id="pattern-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <template id="light-template">
+    <article class="light">
+      <div class="light-head">
+        <span class="glow" aria-hidden="true"></span>
+        <div class="light-title">
+          <h2 class="light-name"></h2>
+          <p class="light-mode" hidden><span class="mode-dot" aria-hidden="true"></span><span class="mode-text"></span></p>
+          <p class="light-meta"></p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" class="power">
+          <span></span>
+        </label>
+      </div>
+
+      <div class="row">
+        <svg class="row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <input type="range" class="brightness" min="1" max="100" step="1">
+        <output class="brightness-value"></output>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="color">Color</button>
+        <button type="button" role="tab" data-tab="white">White</button>
+        <button type="button" role="tab" data-tab="scene">Scene</button>
+        <button type="button" role="tab" data-tab="pattern" hidden>Pattern</button>
+      </div>
+
+      <div class="panel" data-panel="color">
+        <div class="swatches"></div>
+        <label class="custom-color">
+          <input type="color" class="color-input" value="#ff8800">
+          <span>Custom</span>
+        </label>
+      </div>
+
+      <div class="panel" data-panel="white" hidden>
+        <div class="row">
+          <span class="muted small">Warm</span>
+          <input type="range" class="kelvin" min="2000" max="9000" step="100">
+          <span class="muted small">Cool</span>
+        </div>
+        <p class="muted small kelvin-value"></p>
+      </div>
+
+      <div class="panel" data-panel="scene" hidden>
+        <div class="scene-row">
+          <input type="search" class="scene-input" placeholder="Search scenes" autocomplete="off" enterkeyhint="go">
+          <button type="button" class="pill scene-apply">Apply</button>
+        </div>
+        <div class="scene-list" role="listbox"></div>
+        <p class="muted small scene-empty" hidden>No scenes saved for this light. Use “Refresh devices” below.</p>
+      </div>
+
+      <div class="panel" data-panel="pattern" hidden>
+        <div class="pattern-list" role="listbox" aria-label="Patterns"></div>
+        <p class="muted small pattern-empty">No patterns yet. Press “New pattern” to make one.</p>
+        <div class="pattern-actions">
+          <button type="button" class="pill primary pattern-here" disabled>Show here</button>
+          <button type="button" class="pill pattern-all" disabled>Show on all lights</button>
+          <button type="button" class="pill pattern-edit" disabled>Edit</button>
+          <button type="button" class="pill pattern-new">New pattern</button>
+        </div>
+        <details class="sections">
+          <summary>Sections in use: <span class="sections-count"></span></summary>
+          <p class="muted small">For a string that was shortened. Press Show: the string turns green with its last section red. Change the number until the red section is the last one on the string, then press Save.</p>
+          <div class="sections-row">
+            <button type="button" class="pill sections-minus" aria-label="One fewer section">−</button>
+            <output class="sections-value"></output>
+            <button type="button" class="pill sections-plus" aria-label="One more section">+</button>
+            <button type="button" class="pill sections-show">Show</button>
+            <button type="button" class="pill primary sections-save">Save</button>
+          </div>
+        </details>
+      </div>
+
+      <button type="button" class="pill copy-all">Copy to all lights</button>
+
+      <p class="offline" hidden>Not answering. Check that it has power and LAN Control is on.</p>
+    </article>
+  </template>
+</body>
+</html>

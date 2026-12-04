@@ -1,0 +1,24 @@
+name: Bug report
+description: Something doesn't work as the README says
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or log
+      description: Paste the command's output, or the end of the log. Remove any keys and addresses you don't want to share.
+      render: text
+  - type: input
+    id: setup
+    attributes:
+      label: Setup
+      description: Light models, operating system, and `node -v`.
+    validations:
+      required: true

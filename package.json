@@ -1,0 +1,46 @@
+{
+  "name": "govee-lan",
+  "version": "1.0.0",
+  "description": "Local control and a reliable schedule for Govee lights: a CLI and a phone-friendly web page, over the Govee LAN API. No hub, no runtime dependencies.",
+  "keywords": [
+    "govee",
+    "lan",
+    "smart-lights",
+    "home-automation",
+    "self-hosted",
+    "schedule",
+    "sunset",
+    "cli"
+  ],
+  "homepage": "https://github.com/chuckcatron/govee-lan#readme",
+  "bugs": {
+    "url": "https://github.com/chuckcatron/govee-lan/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/chuckcatron/govee-lan.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "govee": "bin/govee.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "public/",
+    "scripts/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "jsqr": "^1.4.0",
+    "typescript": "^5.9.3"
+  }
+}

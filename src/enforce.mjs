@@ -14,6 +14,9 @@ import { label, loadDevices, mergeScan, resolveTargets, saveDevices } from './st
  * @property {string} statePath
  * @property {import('./control.mjs').ControlOptions} lan
  * @property {(line: string) => void} log
+ * @property {(message: string) => Promise<void> | void} [notify]
+ *   tells the person something they would want to know now (on macOS, a
+ *   notification); a failure to notify never stops the check
  * @property {boolean} [dryRun]
  * @property {import('./cloud.mjs').Plug[]} [plugs]  the plugs in the schedule
  * @property {() => Promise<import('./cloud.mjs').CloudClient>} [cloud]  needed when there are plugs
@@ -31,6 +34,11 @@ import { label, loadDevices, mergeScan, resolveTargets, saveDevices } from './st
  *
  * Saved addresses are refreshed with a scan when a light stops answering,
  * since routers hand out new ones.
+ *
+ * A light found on outside the window, other than at the first check after
+ * the window ends, came on by some other means (a phone app, a voice
+ * assistant, a power cut): that is worth a notification, as is a light that
+ * won't switch off.
  * @param {EnforceContext} ctx
  * @returns {Promise<string>} a one-line summary
  */
@@ -60,13 +68,24 @@ export async function enforce(ctx) {
 
   if (!window) {
     const lit = targets.filter((d) => states.get(d.ip)?.on);
+    // The first check after the window ends finds the lights on as expected.
+    const windowJustEnded = state.windowStart !== undefined;
     if (lit.length > 0) {
+      /** @type {import('./store.mjs').Device[]} */
+      let stuck = [];
       if (!ctx.dryRun) {
         const after = await setPower(lit.map((d) => d.ip), false, lan);
-        const stuck = lit.filter((d) => after.get(d.ip)?.on);
+        stuck = lit.filter((d) => after.get(d.ip)?.on);
         if (stuck.length > 0) log(`could not turn off: ${stuck.map(label).join(', ')}`);
       }
       log(`outside schedule: ${act} off ${lit.map(label).join(', ')}`);
+      if (!ctx.dryRun) {
+        const off = lit.filter((d) => !stuck.includes(d));
+        if (off.length > 0 && !windowJustEnded) {
+          await tell(ctx, `${names(off)} came on outside the schedule. ${off.length === 1 ? 'It was' : 'They were'} switched off.`);
+        }
+        if (stuck.length > 0) await tell(ctx, `Could not switch off ${names(stuck)}, which ${stuck.length === 1 ? 'is' : 'are'} on outside the schedule.`);
+      }
     }
     if (silent.length > 0 && !ctx.dryRun) await sendCommand(silent.map((d) => d.ip), turnMessage(false), lan);
     summary = lit.length > 0 ? `${act} off ${lit.length}` : 'all off, as scheduled';
@@ -157,6 +176,25 @@ async function enforcePlugs(ctx, inWindow, state) {
   if (failed.length > 0) return noteCloudFailure(ctx, state, new Error(failed.join('; ')));
   delete state.plugError;
   return switched.length > 0 ? `plugs ${act} ${inWindow ? 'on' : 'off'} ${switched.length}` : '';
+}
+
+/** "A", "A and B", "A, B and C" */
+function names(/** @type {import('./store.mjs').Device[]} */ devices) {
+  const all = devices.map(label);
+  return all.length === 1 ? all[0] : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
+}
+
+/**
+ * @param {EnforceContext} ctx
+ * @param {string} message
+ */
+async function tell(ctx, message) {
+  if (!ctx.notify) return;
+  try {
+    await ctx.notify(message);
+  } catch (err) {
+    ctx.log(`could not show a notification: ${/** @type {Error} */ (err).message}`);
+  }
 }
 
 /**

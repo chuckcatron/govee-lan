@@ -7,6 +7,9 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { enforce } from '../src/enforce.mjs';
+import { lanOptionsFromEnv } from '../src/lan.mjs';
+import { loadSchedule } from '../src/schedule.mjs';
 import { freePort, startFakeDevice } from './fake-device.mjs';
 
 const run = promisify(execFile);
@@ -18,7 +21,8 @@ let env;
 before(async () => {
   dir = await mkdtemp(join(tmpdir(), 'govee-enforce-'));
   device = await startFakeDevice({ listenPort: await freePort() });
-  env = { ...process.env, ...device.env, TZ: 'America/New_York', GOVEE_CONFIG: join(dir, 'devices.json') };
+  // GOVEE_NOTIFY=0: no notifications on a Mac running the tests.
+  env = { ...process.env, ...device.env, TZ: 'America/New_York', GOVEE_CONFIG: join(dir, 'devices.json'), GOVEE_NOTIFY: '0' };
 });
 after(async () => {
   device.close();
@@ -122,4 +126,61 @@ test('schedule set changes only what is given', async () => {
   assert.match(rise.stdout, /on at sunset, off at sunrise - 15 min, Desk/);
   const all = await govee('2026-12-06T10:00', 'schedule', 'set', '--off-at', '00:00', 'all');
   assert.match(all.stdout, /on at sunset, off at 00:00, every saved device/);
+});
+
+/**
+ * One check, called directly, with the notifications collected. The times are
+ * UTC; with the schedule above (New York, on at sunset, off at midnight) they
+ * fall in or out of the window the same way in UTC and in New York.
+ * @param {string} at
+ * @param {{ dryRun?: boolean, notify?: (message: string) => void }} [extra]
+ */
+async function check(at, extra = {}) {
+  /** @type {string[]} */
+  const told = [];
+  /** @type {string[]} */
+  const logged = [];
+  const schedule = await loadSchedule(join(dir, 'schedule.json'));
+  assert.ok(schedule);
+  await enforce({
+    now: new Date(at),
+    schedule,
+    devicesPath: join(dir, 'devices.json'),
+    statePath: join(dir, 'notify-state.json'),
+    lan: { ...lanOptionsFromEnv(device.env), timeoutMs: 500 },
+    log: (line) => logged.push(line),
+    notify: extra.notify ?? ((message) => { told.push(message); }),
+    dryRun: extra.dryRun,
+  });
+  return { told, logged };
+}
+
+test('a light that comes on outside the schedule is reported; the scheduled off is not', async () => {
+  device.state.onOff = 1;
+  const daytime = await check('2026-12-07T16:00:00Z');
+  assert.deepEqual(daytime.told, ['Desk came on outside the schedule. It was switched off.']);
+  assert.equal(device.state.onOff, 0);
+
+  const evening = await check('2026-12-07T22:00:00Z');
+  assert.match(evening.logged.join('\n'), /sunset: turned on Desk/);
+  assert.deepEqual(evening.told, []);
+
+  // The first check after the window ends: switched off as planned, quietly.
+  const ended = await check('2026-12-08T06:00:00Z');
+  assert.match(ended.logged.join('\n'), /outside schedule: turned off Desk/);
+  assert.deepEqual(ended.told, []);
+
+  device.state.onOff = 1;
+  const night = await check('2026-12-08T07:00:00Z');
+  assert.deepEqual(night.told, ['Desk came on outside the schedule. It was switched off.']);
+});
+
+test('a dry run tells nobody, and a failed notification does not stop the check', async () => {
+  device.state.onOff = 1;
+  assert.deepEqual((await check('2026-12-08T07:05:00Z', { dryRun: true })).told, []);
+  assert.equal(device.state.onOff, 1);
+
+  const failing = await check('2026-12-08T07:10:00Z', { notify: () => { throw new Error('no notifications here'); } });
+  assert.equal(device.state.onOff, 0, 'switched off all the same');
+  assert.match(failing.logged.join('\n'), /could not show a notification: no notifications here/);
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- On a Mac, the schedule shows a notification when a light came on outside
+  the on hours, or won't switch off, so you know something else is switching
+  it on (an away mode in Alexa, say). `GOVEE_NOTIFY=0` turns it off.
+
 ## 1.0.1
 
 - Moving patterns no longer blink dark between frames. Each frame asked the

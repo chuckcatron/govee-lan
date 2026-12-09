@@ -192,8 +192,16 @@ minutes:
   A light switched off by hand in the evening stays off.
 - A light that was unreachable, or a Mac that was asleep, is caught up on the
   next check. A light with a new IP address is found again with a scan.
+- **On a Mac, you get a notification** when a light came on outside the on
+  hours (other than at the off time itself), or won't switch off. Something
+  else is switching it on: often a voice assistant's away mode, such as
+  Alexa's Away Lighting, or a schedule in the Govee app. If no notification
+  appears, allow notifications for **Script Editor** in System Settings,
+  Notifications. To turn them off, set `GOVEE_NOTIFY` to `0` under
+  `EnvironmentVariables` in `~/Library/LaunchAgents/com.govee-lan.enforce.plist`.
 
-Delete the schedules in the Govee Home app first, or the two will fight.
+Delete the schedules in the Govee Home app first, and take the lights out of
+any voice assistant's away mode, or the two will fight.
 
 ### Finding your latitude and longitude
 

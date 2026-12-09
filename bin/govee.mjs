@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-check
+import { execFile } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { createClient, fetchSceneCatalog, findScene, loadApiKey } from '../src/cloud.mjs';
@@ -546,6 +547,7 @@ async function main() {
           statePath: paths.state,
           lan: { ...lan, timeoutMs },
           log,
+          notify: notifier(),
           dryRun: values['dry-run'],
           plugs,
           cloud: cloudClient,
@@ -560,6 +562,23 @@ async function main() {
     default:
       throw new UsageError(`Unknown command "${command}". Run "govee --help".`);
   }
+}
+
+/**
+ * How the schedule tells you something: a macOS notification, or nothing
+ * elsewhere, or with GOVEE_NOTIFY=0. The text goes to osascript as an
+ * argument, never as part of the script.
+ * @returns {((message: string) => Promise<void>) | undefined}
+ */
+function notifier(env = process.env) {
+  if (env.GOVEE_NOTIFY === '0' || process.platform !== 'darwin') return undefined;
+  const script = ['on run argv', 'display notification (item 2 of argv) with title (item 1 of argv)', 'end run'];
+  return (message) =>
+    new Promise((resolve, reject) => {
+      execFile('osascript', [...script.flatMap((line) => ['-e', line]), 'Govee lights', message], { timeout: 10_000 }, (err) =>
+        err ? reject(err) : resolve(),
+      );
+    });
 }
 
 main().then(
